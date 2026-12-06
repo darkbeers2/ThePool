@@ -277,10 +277,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
     return (
       <div className="rounded-xl border border-slate-700 bg-slate-900/40 p-6">
         <h1 className="text-xl font-semibold">Pick Schedule for the Remaining Season</h1>
-        <p className="mt-3 text-slate-300">Week 15: Bowl Game + Army/Navy + CFP First Round:  Open noon Wed Dec 9th, Close noon Sat Dec 19th</p>
-        <p className="mt-3 text-slate-300">Week 16: CFP Quarter Finals:  Open noon Wed Dec 23rd, Close noon Wed Dec 30th</p>
-        <p className="mt-3 text-slate-300">Week 17: CFP Semi Finals:  Open noon Wed Jan 6th, Close noon Wed Jan 13th</p>
-        <p className="mt-3 text-slate-300">Week 18: CFP Natty: Open noon Wed Jan 20th, Close noon Mon Jan 25th</p>
+        <p className="mt-3 text-slate-300">Week 15: Bowl Game + Army/Navy + CFP First Round:  Open noon Wed Dec 9th, Close noon Sat Dec 19th. Up-to 10 picks / 2 locks</p>
+        <p className="mt-3 text-slate-300">Week 16: CFP Quarter Finals:  Open noon Wed Dec 23rd, Close noon Wed Dec 30th. Up-to 4 picks / 1 lock</p>
+        <p className="mt-3 text-slate-300">Week 17: CFP Semi Finals:  Open noon Wed Jan 6th, Close noon Wed Jan 13th. Up-to 2 picks / 1 lock</p>
+        <p className="mt-3 text-slate-300">Week 18: CFP Natty: Open noon Wed Jan 20th, Close noon Mon Jan 25th. Up-to 1 pick / 1 lock</p>
         <p className="mt-3 text-slate-300">&nbsp;</p>
         <h1 className="text-xl font-semibold">Player Picks</h1>
         <p className="mt-3 text-slate-300">{headerNote}</p>
@@ -292,10 +292,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold">Pick Schedule for the Remaining Season</h1>
-        <p className="mt-3 text-slate-300">Week 15: Bowl Game + Army/Navy + CFP First Round:  Open noon Wed Dec 9th, Close noon Sat Dec 19th</p>
-        <p className="mt-3 text-slate-300">Week 16: CFP Quarter Finals:  Open noon Wed Dec 23rd, Close noon Wed Dec 30th</p>
-        <p className="mt-3 text-slate-300">Week 17: CFP Semi Finals:  Open noon Wed Jan 6th, Close noon Wed Jan 13th</p>
-        <p className="mt-3 text-slate-300">Week 18: CFP Natty: Open noon Wed Jan 20th, Close noon Mon Jan 25th</p>
+        <p className="mt-3 text-slate-300">Week 15: Bowl Game + Army/Navy + CFP First Round:  Open noon Wed Dec 9th, Close noon Sat Dec 19th. Up-to 10 picks / 2 locks</p>
+        <p className="mt-3 text-slate-300">Week 16: CFP Quarter Finals:  Open noon Wed Dec 23rd, Close noon Wed Dec 30th. Up-to 4 picks / 1 lock</p>
+        <p className="mt-3 text-slate-300">Week 17: CFP Semi Finals:  Open noon Wed Jan 6th, Close noon Wed Jan 13th. Up-to 2 picks / 1 lock</p>
+        <p className="mt-3 text-slate-300">Week 18: CFP Natty: Open noon Wed Jan 20th, Close noon Mon Jan 25th. Up-to 1 pick / 1 lock</p>
         <p className="mt-3 text-slate-300">&nbsp;</p>
         <h1 className="text-2xl font-semibold tracking-tight">Player Picks</h1>
         <p className="mt-1 text-sm text-slate-400">
