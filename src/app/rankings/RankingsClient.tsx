@@ -19,8 +19,9 @@ const weekColumns: (keyof SummaryRow)[] = [
   "Week13",
   "Week14",
   "Week15",
-  "BowlWeek",
-  "NC",
+  "Week16",
+  "Week17",
+  "Week18",
 ];
 
 export function RankingsClient() {

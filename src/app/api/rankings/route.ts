@@ -19,8 +19,6 @@ export type SummaryRow = {
   Week12: number | null;
   Week13: number | null;
   Week14: number | null;
-  BowlWeek: number | null;
-  NC: number | null;
   Total: number | null;
   FirstHalf: number | null;
   FirstHalfRank: number | null;
@@ -28,6 +26,9 @@ export type SummaryRow = {
   SecondHalfRank: number | null;
   Week15: number | null;
   Player_Name: string;
+  Week16: number | null;
+  Week17: number | null;
+  Week18: number | null;
 };
 
 export async function GET() {
@@ -41,9 +42,9 @@ export async function GET() {
     const { rows } = await pool.query<SummaryRow>(
       `SELECT s."FK_Player_ID", s."Rank", s."Week1", s."Week2", s."Week3", s."Week4",
               s."Week5", s."Week6", s."Week7", s."Week8", s."Week9", s."Week10",
-              s."Week11", s."Week12", s."Week13", s."Week14", s."BowlWeek", s."NC",
+              s."Week11", s."Week12", s."Week13", s."Week14", 
               s."Total", s."FirstHalf", s."FirstHalfRank", s."SecondHalf", s."SecondHalfRank", s."Week15",
-              p."Player_Name"
+              p."Player_Name", s."Week16", s."Week17", s."Week18"
        FROM public."Summary" s
        INNER JOIN public."Players" p ON p."Player_ID" = s."FK_Player_ID"
        ORDER BY s."Rank" NULLS LAST, p."Player_Name" ASC`,
