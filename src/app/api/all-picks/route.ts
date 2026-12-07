@@ -1,7 +1,12 @@
 import { auth } from "@/auth";
 import { getPool } from "@/lib/db";
-import { isRevealWindowOpen } from "@/lib/pool-week";
-import { resolveRevealWeek } from "@/lib/week-service";
+import { gameHasStartedSqlFor } from "@/lib/game-start-time";
+import {
+  isRevealWindowOpen,
+  MAX_ALL_PICKS_PER_PLAYER,
+  revealWindowClosedMessage,
+  TEMP_ALL_PICKS_WEEKS,
+} from "@/lib/pool-week";
 import { NextResponse } from "next/server";
 
 export type PlayerPickRow = {
@@ -28,31 +33,35 @@ export async function GET() {
   }
   if (!isRevealWindowOpen()) {
     return NextResponse.json(
-      {
-        error:
-          "All Picks are only visible Saturday 12:00 PM ET – Tuesday 6:00 AM ET the following week.",
-      },
+      { error: revealWindowClosedMessage() },
       { status: 403 },
     );
   }
 
   try {
     const pool = getPool();
-    const week = await resolveRevealWeek(pool);
+    const weeks = [...TEMP_ALL_PICKS_WEEKS];
     const { rows } = await pool.query<PlayerPickRow>(
       `SELECT pp."FK_Player_ID", pp."FK_Game_ID",
               pp."Home_Team_ATS"::text, pp."Away_Team_ATS"::text,
               pp."Final_Home_Team_Score", pp."Final_Away_Team_Score",
-              pp."Home_Team_Name", pp."Away_Team_Name", pp."FK_Week",
+              pp."Home_Team_Name", pp."Away_Team_Name", e."FK_Week",
               pp."Is_Lock", pp."Result", pp."Is_Push", pp."Is_Game_Over",
               pl."Player_Name"
        FROM public."PlayerPick" pp
        INNER JOIN public."Players" pl ON pl."Player_ID" = pp."FK_Player_ID"
-       WHERE pp."FK_Week" = $1
-       ORDER BY pl."Player_Name" ASC, pp."FK_Game_ID" ASC`,
-      [week],
+       INNER JOIN public."Events" e ON e."Game_ID" = pp."FK_Game_ID"
+       WHERE e."FK_Week" = ANY($1::int[])
+         AND ${gameHasStartedSqlFor("e")}
+       ORDER BY pl."Player_Name" ASC, e."Game_Start_Time" ASC,
+                pp."Home_Team_Name" ASC`,
+      [weeks],
     );
-    return NextResponse.json({ week, picks: rows });
+    return NextResponse.json({
+      weeks,
+      maxPicks: MAX_ALL_PICKS_PER_PLAYER,
+      picks: rows,
+    });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "Database error" }, { status: 500 });

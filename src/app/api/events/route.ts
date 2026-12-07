@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { gameHasNotStartedSql } from "@/lib/game-start-time";
 import { getPool } from "@/lib/db";
 import { resolvePlayerPicksWeek } from "@/lib/player-picks-week";
-import { isPickWindowOpen } from "@/lib/pool-week";
+import { isPickWindowOpen, pickWindowClosedMessage } from "@/lib/pool-week";
 import type { EventRow } from "@/types/picks";
 import { NextResponse } from "next/server";
 
@@ -15,7 +15,7 @@ export async function GET() {
   }
   if (!isPickWindowOpen()) {
     return NextResponse.json(
-      { error: "Player Picks are only open Wednesday 12:00 PM – Saturday 12:00 PM ET." },
+      { error: pickWindowClosedMessage() },
       { status: 403 },
     );
   }

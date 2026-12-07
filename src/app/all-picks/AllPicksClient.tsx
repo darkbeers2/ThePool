@@ -1,7 +1,12 @@
 "use client";
 
 import type { PlayerPickRow } from "@/app/api/all-picks/route";
-import type { PoolWindow } from "@/lib/pool-week";
+import {
+  MAX_ALL_PICKS_PER_PLAYER,
+  revealWindowLabel,
+  TEMP_ALL_PICKS_WEEKS,
+  type PoolWindow,
+} from "@/lib/pool-week";
 import { playerPickCellBackground } from "@/lib/pick-colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -44,7 +49,7 @@ const WINDOW_POLL_MS = 30_000;
 
 export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
   const [windowState, setWindowState] = useState<PoolWindowState>(initialWindow);
-  const [week, setWeek] = useState<number | null>(null);
+  const [weeks, setWeeks] = useState<number[]>([...TEMP_ALL_PICKS_WEEKS]);
   const [picks, setPicks] = useState<PlayerPickRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +77,14 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
         const j = await r.json().catch(() => ({}));
         throw new Error((j as { error?: string }).error ?? "Failed to load");
       }
-      const j = (await r.json()) as { week: number; picks: PlayerPickRow[] };
-      setWeek(j.week);
+      const j = (await r.json()) as {
+        weeks?: number[];
+        week?: number;
+        picks: PlayerPickRow[];
+      };
+      setWeeks(
+        j.weeks ?? (j.week != null ? [j.week] : [...TEMP_ALL_PICKS_WEEKS]),
+      );
       setPicks(j.picks);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
@@ -118,19 +129,30 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
     return players.map(([id, v]) => ({
       id,
       name: v.name,
-      picks: v.picks.slice(0, 5),
+      picks: v.picks.slice(0, MAX_ALL_PICKS_PER_PLAYER),
     }));
   }, [picks]);
+
+  const pickColumnCount = useMemo(() => {
+    const maxForPlayers = grid.reduce(
+      (max, row) => Math.max(max, row.picks.length),
+      0,
+    );
+    return Math.min(
+      MAX_ALL_PICKS_PER_PLAYER,
+      Math.max(maxForPlayers, 1),
+    );
+  }, [grid]);
 
   if (!revealOpen) {
     return (
       <div className="rounded-xl border border-slate-700 bg-slate-900/40 p-6">
         <h1 className="text-xl font-semibold">All Picks</h1>
         <p className="mt-3 text-slate-300">
-          This board is visible Saturday 12:00 PM ET through Tuesday 6:00 AM ET
-          the following week.
+          This board is visible {revealWindowLabel()}. Only started Week{" "}
+          {TEMP_ALL_PICKS_WEEKS.join(" and Week ")} games are shown, up to{" "}
+          {MAX_ALL_PICKS_PER_PLAYER} per player.
         </p>
-        <p className="mt-2 text-sm text-slate-400">{windowState.label}</p>
       </div>
     );
   }
@@ -140,8 +162,10 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">All Picks</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Saturday 12:00 PM – Tuesday 6:00 AM (ET)
-          {week != null ? ` · Week ${week}` : null}
+          {revealWindowLabel()}
+          {weeks.length > 0
+            ? ` · Weeks ${weeks.join("–")} · Started games only`
+            : null}
         </p>
       </div>
 
@@ -164,7 +188,7 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
         <p className="text-slate-400">Loading…</p>
       ) : grid.length === 0 ? (
         <p className="text-slate-400">
-          No picks found for the reveal week yet.
+          No started Week {TEMP_ALL_PICKS_WEEKS.join(" or ")} picks found yet.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-700">
@@ -174,12 +198,12 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
                 <th className="sticky left-0 z-10 border border-slate-700 bg-slate-900 px-3 py-2 font-medium text-slate-200">
                   Player
                 </th>
-                {[1, 2, 3, 4, 5].map((n) => (
+                {Array.from({ length: pickColumnCount }, (_, n) => (
                   <th
                     key={n}
                     className="border border-slate-700 px-3 py-2 font-medium text-slate-200"
                   >
-                    Pick {n}
+                    Pick {n + 1}
                   </th>
                 ))}
               </tr>
@@ -190,7 +214,7 @@ export function AllPicksClient({ initialWindow }: { initialWindow: PoolWindow })
                   <td className="sticky left-0 z-10 border border-slate-700 bg-pool-navy px-3 py-2 font-medium text-slate-100">
                     {row.name}
                   </td>
-                  {[0, 1, 2, 3, 4].map((i) => {
+                  {Array.from({ length: pickColumnCount }, (_, i) => {
                     const p = row.picks[i];
                     if (!p) {
                       return (

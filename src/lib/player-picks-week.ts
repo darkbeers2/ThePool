@@ -23,6 +23,12 @@ export async function resolvePlayerPicksWeek(pool: Pool): Promise<number> {
 
 export type PickSide = "home" | "away";
 
+/** Players may select 0 to 10 events. */
+export const MAX_PICKS = 10;
+
+/** Players may designate 0, 1, or 2 picks as locks. */
+export const MAX_LOCKS = 2;
+
 /** Stored by nulling the non-picked side's ATS column in PlayerPick. */
 export function pickSideFromRow(row: {
   Home_Team_ATS: string | null;

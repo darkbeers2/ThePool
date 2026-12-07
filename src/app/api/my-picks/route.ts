@@ -2,10 +2,12 @@ import { auth } from "@/auth";
 import { gameHasStartedSql } from "@/lib/game-start-time";
 import { getPool } from "@/lib/db";
 import {
+  MAX_LOCKS,
+  MAX_PICKS,
   pickSideFromRow,
   resolvePlayerPicksWeek,
 } from "@/lib/player-picks-week";
-import { isPickWindowOpen } from "@/lib/pool-week";
+import { isPickWindowOpen, pickWindowClosedMessage } from "@/lib/pool-week";
 import type { MyPickRow } from "@/types/picks";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -19,7 +21,7 @@ const pickSchema = z.object({
 });
 
 const bodySchema = z.object({
-  picks: z.array(pickSchema).length(5),
+  picks: z.array(pickSchema).max(MAX_PICKS),
 });
 
 type ExistingPickRow = {
@@ -46,7 +48,7 @@ export async function GET() {
   }
   if (!isPickWindowOpen()) {
     return NextResponse.json(
-      { error: "Player Picks are only open Wednesday 12:00 PM – Saturday 12:00 PM ET." },
+      { error: pickWindowClosedMessage() },
       { status: 403 },
     );
   }
@@ -96,7 +98,7 @@ export async function POST(req: Request) {
   }
   if (!isPickWindowOpen()) {
     return NextResponse.json(
-      { error: "Player Picks are only open Wednesday 12:00 PM – Saturday 12:00 PM ET." },
+      { error: pickWindowClosedMessage() },
       { status: 403 },
     );
   }
@@ -111,23 +113,25 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "You must submit exactly 5 picks with a home or away team for each." },
+      {
+        error: `You may submit at most ${MAX_PICKS} picks, each with a home or away team.`,
+      },
       { status: 400 },
     );
   }
 
   const incoming = parsed.data.picks;
   const gameIds = incoming.map((p) => p.gameId);
-  if (new Set(gameIds).size !== 5) {
+  if (new Set(gameIds).size !== incoming.length) {
     return NextResponse.json(
       { error: "Duplicate games are not allowed." },
       { status: 400 },
     );
   }
 
-  if (incoming.filter((p) => p.isLock).length > 1) {
+  if (incoming.filter((p) => p.isLock).length > MAX_LOCKS) {
     return NextResponse.json(
-      { error: "You may designate at most one pick as a lock." },
+      { error: `You may designate at most ${MAX_LOCKS} picks as locks.` },
       { status: 400 },
     );
   }
@@ -155,26 +159,31 @@ export async function POST(req: Request) {
     );
     const existingByGame = new Map(existing.map((row) => [row.FK_Game_ID, row]));
 
-    const { rows: events } = await client.query<{
-      Game_ID: string;
-      FK_Week: number;
-      Home_Team_Name: string;
-      Away_Team_Name: string;
-      Home_Team_ATS: string | null;
-      Away_Team_ATS: string | null;
-      Game_Start_Time: Date;
-      is_started: boolean;
-    }>(
-      `SELECT "Game_ID", "FK_Week", "Home_Team_Name", "Away_Team_Name",
-              "Home_Team_ATS", "Away_Team_ATS", "Game_Start_Time",
-              (${gameHasStartedSql}) AS is_started
-       FROM public."Events"
-       WHERE "Game_ID" = ANY($1::varchar[])`,
-      [gameIds],
-    );
+    const events =
+      gameIds.length === 0
+        ? []
+        : (
+            await client.query<{
+              Game_ID: string;
+              FK_Week: number;
+              Home_Team_Name: string;
+              Away_Team_Name: string;
+              Home_Team_ATS: string | null;
+              Away_Team_ATS: string | null;
+              Game_Start_Time: Date;
+              is_started: boolean;
+            }>(
+              `SELECT "Game_ID", "FK_Week", "Home_Team_Name", "Away_Team_Name",
+                      "Home_Team_ATS", "Away_Team_ATS", "Game_Start_Time",
+                      (${gameHasStartedSql}) AS is_started
+               FROM public."Events"
+               WHERE "Game_ID" = ANY($1::varchar[])`,
+              [gameIds],
+            )
+          ).rows;
     const eventById = new Map(events.map((ev) => [ev.Game_ID, ev]));
 
-    if (events.length !== 5) {
+    if (events.length !== incoming.length) {
       await client.query("ROLLBACK");
       return NextResponse.json(
         { error: "Each pick must reference a valid game in the active week." },
@@ -187,6 +196,25 @@ export async function POST(req: Request) {
         await client.query("ROLLBACK");
         return NextResponse.json(
           { error: "All picks must belong to the active week." },
+          { status: 400 },
+        );
+      }
+    }
+
+    for (const prev of existing) {
+      if (!prev.is_started) continue;
+      const pick = incoming.find((p) => p.gameId === prev.FK_Game_ID);
+      if (
+        !pick ||
+        pickSideFromRow(prev) !== pick.side ||
+        Boolean(prev.Is_Lock) !== pick.isLock
+      ) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error:
+              "Picks for games that have already started cannot be changed.",
+          },
           { status: 400 },
         );
       }

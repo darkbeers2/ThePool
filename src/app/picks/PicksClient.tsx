@@ -1,9 +1,11 @@
 "use client";
 
 import type { EventRow, MyPickRow } from "@/types/picks";
-import type { PoolWindow } from "@/lib/pool-week";
+import { pickWindowLabel, type PoolWindow } from "@/lib/pool-week";
 import {
   formatSpread,
+  MAX_LOCKS,
+  MAX_PICKS,
   pickedTeamLabel,
   type PickSide,
 } from "@/lib/player-picks-week";
@@ -137,8 +139,7 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
     return () => clearInterval(id);
   }, [refreshWindow]);
 
-  const pickWindowOpen =
-    windowState.pickOpen === true && windowState.kind === "pick";
+  const pickWindowOpen = windowState.pickOpen === true;
 
   useEffect(() => {
     if (pickWindowOpen) {
@@ -155,8 +156,8 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
     [draft],
   );
 
-  const hasLock = useMemo(
-    () => Object.values(draft).some((d) => d.isLock),
+  const lockCount = useMemo(
+    () => Object.values(draft).filter((d) => d.isLock).length,
     [draft],
   );
 
@@ -175,8 +176,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
     if (readOnly) return;
     setDraft((prev) => {
       const count = Object.values(prev).filter((d) => d.side != null).length;
-      if (!prev[gameId]?.side && count >= 5) {
-        setMessage("You can only select five games. Clear one pick to choose another.");
+      if (!prev[gameId]?.side && count >= MAX_PICKS) {
+        setMessage(
+          `You can select at most ${MAX_PICKS} games. Clear one pick to choose another.`,
+        );
         return prev;
       }
       setMessage(null);
@@ -196,17 +199,21 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
       const entry = prev[gameId];
       if (!entry?.side) return prev;
       if (checked) {
-        const next: Record<string, PickDraft> = {};
-        for (const [id, d] of Object.entries(prev)) {
-          next[id] = { ...d, isLock: id === gameId };
+        const currentLocks = Object.values(prev).filter((d) => d.isLock).length;
+        if (!entry.isLock && currentLocks >= MAX_LOCKS) {
+          setMessage(`You can select at most ${MAX_LOCKS} locks.`);
+          return prev;
         }
-        return next;
+        setMessage(null);
+        return { ...prev, [gameId]: { ...entry, isLock: true } };
       }
+      setMessage(null);
       return { ...prev, [gameId]: { ...entry, isLock: false } };
     });
   };
 
-  const canSubmit = pickedCount === 5 && !saving && pickWindowOpen;
+  const canSubmit =
+    pickedCount <= MAX_PICKS && !saving && pickWindowOpen;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -221,8 +228,8 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
           side: d.side as PickSide,
           isLock: d.isLock,
         }));
-      if (picks.length !== 5) {
-        throw new Error("Select exactly five games with a home or away team.");
+      if (picks.length > MAX_PICKS) {
+        throw new Error(`You can select at most ${MAX_PICKS} games.`);
       }
       const r = await fetch("/api/my-picks", {
         method: "POST",
@@ -233,7 +240,7 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
       if (!r.ok) {
         throw new Error((j as { error?: string }).error ?? "Save failed");
       }
-      setMessage("Your five picks are saved for this week.");
+      setMessage("Your picks are saved for this week.");
       await loadPickData();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
@@ -267,10 +274,11 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
   }, [draft, boardRows]);
 
   const headerNote = useMemo(() => {
+    const window = pickWindowLabel();
     if (!pickWindowOpen) {
-      return `Picks open Wednesday 12:00 PM – Saturday 12:00 PM (ET).`;
+      return `Picks open ${window}.`;
     }
-    return "Wednesday 12:00 PM – Saturday 12:00 PM (ET)";
+    return window;
   }, [pickWindowOpen]);
 
   if (!pickWindowOpen) {
@@ -284,6 +292,9 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
         <p className="mt-3 text-slate-300">&nbsp;</p>
         <h1 className="text-xl font-semibold">Player Picks</h1>
         <p className="mt-3 text-slate-300">{headerNote}</p>
+        <p className="mt-3 text-slate-300">
+          You may select 0 to 10 games and 0, 1, or 2 locks.
+        </p>
       </div>
     );
   }
@@ -303,9 +314,9 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
           {week != null ? ` · Week ${week}` : null}
         </p>
         <p className="mt-2 text-sm text-slate-400">
-          Optionally pick home or away for UP-TO ten games. TWO locks allowed. For games
-          that have not started, click Clear or click the selected team again to
-          remove a pick.
+          You may select 0 to 10 games. You may select 0, 1, or 2 locks. For
+          games that have not started, click Clear or click the selected team
+          again to remove a pick.
         </p>
       </div>
 
@@ -342,10 +353,12 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
         <p className="text-sm text-slate-300">
           Picks:{" "}
-          <span className="font-semibold text-white">{pickedCount} / 5</span>
-          {hasLock ? (
-            <span className="ml-3 text-amber-300">· 1 lock selected</span>
-          ) : null}
+          <span className="font-semibold text-white">
+            {pickedCount} / {MAX_PICKS}
+          </span>
+          <span className="ml-3 text-amber-300">
+            · {lockCount} {lockCount === 1 ? "lock" : "locks"} selected
+          </span>
         </p>
         <button
           type="button"
@@ -403,7 +416,11 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
                       <input
                         type="checkbox"
                         checked={entry?.isLock ?? false}
-                        disabled={row.readOnly || !isPicked}
+                        disabled={
+                          row.readOnly ||
+                          !isPicked ||
+                          (!(entry?.isLock ?? false) && lockCount >= MAX_LOCKS)
+                        }
                         onChange={(e) =>
                           setLock(row.Game_ID, e.target.checked, row.readOnly)
                         }
@@ -430,7 +447,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
                         type="radio"
                         name={`pick-${row.Game_ID}`}
                         checked={side === "home"}
-                        disabled={row.readOnly}
+                        disabled={
+                          row.readOnly ||
+                          (!isPicked && pickedCount >= MAX_PICKS)
+                        }
                         onClick={() => {
                           if (!row.readOnly && side === "home") {
                             clearPick(row.Game_ID, row.readOnly);
@@ -454,7 +474,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
                         type="radio"
                         name={`pick-${row.Game_ID}`}
                         checked={side === "away"}
-                        disabled={row.readOnly}
+                        disabled={
+                          row.readOnly ||
+                          (!isPicked && pickedCount >= MAX_PICKS)
+                        }
                         onClick={() => {
                           if (!row.readOnly && side === "away") {
                             clearPick(row.Game_ID, row.readOnly);

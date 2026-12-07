@@ -7,3 +7,7 @@ export const gameStartAtSql = `"Game_Start_Time" AT TIME ZONE '${GAME_START_TIME
 export const gameHasNotStartedSql = `(${gameStartAtSql}) > NOW()`;
 
 export const gameHasStartedSql = `(${gameStartAtSql}) <= NOW()`;
+
+export function gameHasStartedSqlFor(alias: string): string {
+  return `(${alias}."Game_Start_Time" AT TIME ZONE '${GAME_START_TIME_ZONE}') <= NOW()`;
+}

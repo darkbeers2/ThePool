@@ -4,7 +4,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "The Pool — College Football ATS",
-  description: "Weekly five-pick college football pool against the spread",
+  description:
+    "Weekly college football pool against the spread, with up to 10 picks",
 };
 
 export default function RootLayout({

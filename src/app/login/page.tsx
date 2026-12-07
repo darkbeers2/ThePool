@@ -28,7 +28,7 @@ export default function LoginPage({
           The Pool
         </h1>
         <p className="mt-2 text-center text-sm text-slate-400">
-          College football — five ATS picks each week
+          College football — up to 10 ATS picks each week
         </p>
 
         <div className="mt-8 flex flex-col gap-6">
