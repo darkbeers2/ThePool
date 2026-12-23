@@ -1,7 +1,11 @@
 "use client";
 
 import type { EventRow, MyPickRow } from "@/types/picks";
-import { pickWindowLabel, type PoolWindow } from "@/lib/pool-week";
+import {
+  pickWindowClosedMessage,
+  pickWindowLabel,
+  type PoolWindow,
+} from "@/lib/pool-week";
 import {
   formatSpread,
   MAX_LOCKS,
@@ -201,7 +205,9 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
       if (checked) {
         const currentLocks = Object.values(prev).filter((d) => d.isLock).length;
         if (!entry.isLock && currentLocks >= MAX_LOCKS) {
-          setMessage(`You can select at most ${MAX_LOCKS} locks.`);
+          setMessage(
+            `You can select at most ${MAX_LOCKS} ${MAX_LOCKS === 1 ? "lock" : "locks"}.`,
+          );
           return prev;
         }
         setMessage(null);
@@ -274,11 +280,10 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
   }, [draft, boardRows]);
 
   const headerNote = useMemo(() => {
-    const window = pickWindowLabel();
     if (!pickWindowOpen) {
-      return `Picks open ${window}.`;
+      return pickWindowClosedMessage();
     }
-    return window;
+    return pickWindowLabel();
   }, [pickWindowOpen]);
 
   if (!pickWindowOpen) {
@@ -293,7 +298,7 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
         <h1 className="text-xl font-semibold">Player Picks</h1>
         <p className="mt-3 text-slate-300">{headerNote}</p>
         <p className="mt-3 text-slate-300">
-          You may select 0 to 10 games and 0, 1, or 2 locks.
+          You may select 0 to 4 games and 0 or 1 locks.
         </p>
       </div>
     );
@@ -314,7 +319,7 @@ export function PicksClient({ initialWindow }: { initialWindow: PoolWindow }) {
           {week != null ? ` · Week ${week}` : null}
         </p>
         <p className="mt-2 text-sm text-slate-400">
-          You may select 0 to 10 games. You may select 0, 1, or 2 locks. For
+          You may select 0 to 4 games. You may select 0 or 1 locks. For
           games that have not started, click Clear or click the selected team
           again to remove a pick.
         </p>

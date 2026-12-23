@@ -131,7 +131,9 @@ export async function POST(req: Request) {
 
   if (incoming.filter((p) => p.isLock).length > MAX_LOCKS) {
     return NextResponse.json(
-      { error: `You may designate at most ${MAX_LOCKS} picks as locks.` },
+      {
+        error: `You may designate at most ${MAX_LOCKS} ${MAX_LOCKS === 1 ? "pick" : "picks"} as ${MAX_LOCKS === 1 ? "a lock" : "locks"}.`,
+      },
       { status: 400 },
     );
   }

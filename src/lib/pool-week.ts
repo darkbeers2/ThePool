@@ -1,7 +1,6 @@
 import {
   addDays,
   addHours,
-  getDay,
   setHours,
   setMinutes,
   setSeconds,
@@ -14,15 +13,12 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
 
 const NY = "America/New_York";
 
-/** Bowl / CFP first-round pick window (Week 15). */
-const EXTENDED_PICK_OPEN = fromZonedTime("2026-12-09T12:00:00", NY);
-const EXTENDED_PICK_CLOSE = fromZonedTime("2026-12-19T12:00:00", NY);
+/** CFP quarterfinal pick window (Week 16 / Active Week). */
+const EXTENDED_PICK_OPEN = fromZonedTime("2026-12-23T12:00:00", NY);
+const EXTENDED_PICK_CLOSE = fromZonedTime("2026-12-30T12:00:00", NY);
 
 const EXTENDED_PICK_WINDOW_LABEL =
-  "Wednesday, December 9, 2026 12:00 PM – Saturday, December 19, 2026 12:00 PM (ET)";
-
-const WEEKLY_PICK_WINDOW_LABEL =
-  "Wednesday 12:00 PM – Saturday 12:00 PM (ET)";
+  "Wednesday, December 23, 2026 12:00 PM – Wednesday, December 30, 2026 12:00 PM (ET)";
 
 /** Temporary All Picks board: Week 15–16 started games. */
 const EXTENDED_REVEAL_OPEN = fromZonedTime("2026-12-12T12:00:00", NY);
@@ -60,11 +56,10 @@ function atNy(
 function nyWeekBounds(referenceUtc: Date) {
   const z = toZonedTime(referenceUtc, NY);
   const weekStartSun = startOfWeek(z, { weekStartsOn: 0 });
-  const wedNoon = atNy(weekStartSun, 3, 12, 0);
   const satNoon = atNy(weekStartSun, 6, 12, 0);
   const prevSun = addDays(weekStartSun, -7);
   const prevSatNoon = atNy(prevSun, 6, 12, 0);
-  return { wedNoon, satNoon, prevSatNoon };
+  return { satNoon, prevSatNoon };
 }
 
 /** Saturday 12:00 PM ET → following Tuesday 6:00 AM ET (66 hours later) */
@@ -92,20 +87,16 @@ function isInExtendedPickWindow(now: Date): boolean {
 }
 
 /**
- * Pick window: Wednesday 12:00 PM ET through Saturday 12:00 PM ET (same Sun-start week
- * as that Wednesday), plus an extended bowl-week window through Saturday, December 19,
- * 2026 12:00 PM ET.
+ * Pick window: Wednesday, December 23, 2026 12:00 PM ET through Wednesday,
+ * December 30, 2026 12:00 PM ET. The usual Wednesday–Saturday weekly window
+ * is paused so Player Picks stay closed after December 30 noon ET.
  * Reveal window: Saturday 12:00 PM ET through the following Tuesday 6:00 AM ET,
  * plus a temporary All Picks window Saturday, December 12, 2026 12:00 PM ET through
  * Tuesday, January 5, 2027 6:00 AM ET.
  * Each page checks its own window independently.
  */
 function isInPickWindow(now: Date): boolean {
-  if (isInExtendedPickWindow(now)) {
-    return true;
-  }
-  const { wedNoon, satNoon } = nyWeekBounds(now);
-  return inRangeInclusiveStartExclusiveEnd(now, wedNoon, satNoon);
+  return isInExtendedPickWindow(now);
 }
 
 function isInRevealWindow(now: Date): boolean {
@@ -146,35 +137,32 @@ export function getPoolWindow(nowUtc: Date = new Date()): PoolWindow {
     return {
       kind: "closed",
       label:
-        "Opens Wednesday, December 9, 2026 12:00 PM ET. Closes Saturday, December 19, 2026 12:00 PM ET.",
+        "Opens Wednesday, December 23, 2026 12:00 PM ET. Closes Wednesday, December 30, 2026 12:00 PM ET.",
     };
   }
 
-  const dow = getDay(toZonedTime(now, NY));
-  const label =
-    dow === 0 || dow === 1 || dow === 2
-      ? "Opens Wednesday 12:00 PM ET for weekly picks"
-      : "Next pick window: Wednesday 12:00 PM ET";
-
-  return { kind: "closed", label };
+  return {
+    kind: "closed",
+    label: "Closed Wednesday, December 30, 2026 12:00 PM ET.",
+  };
 }
 
 export function isPickWindowOpen(nowUtc: Date = new Date()): boolean {
   return isInPickWindow(nowUtc);
 }
 
-export function pickWindowLabel(nowUtc: Date = new Date()): string {
-  if (isBefore(nowUtc, EXTENDED_PICK_CLOSE)) {
-    return EXTENDED_PICK_WINDOW_LABEL;
-  }
-  return WEEKLY_PICK_WINDOW_LABEL;
+export function pickWindowLabel(_nowUtc: Date = new Date()): string {
+  return EXTENDED_PICK_WINDOW_LABEL;
 }
 
 export function pickWindowClosedMessage(nowUtc: Date = new Date()): string {
-  if (isBefore(nowUtc, EXTENDED_PICK_CLOSE)) {
-    return `Player Picks are open ${EXTENDED_PICK_WINDOW_LABEL}.`;
+  if (isBefore(nowUtc, EXTENDED_PICK_OPEN)) {
+    return `Player Picks open ${EXTENDED_PICK_WINDOW_LABEL}.`;
   }
-  return "Player Picks are only open Wednesday 12:00 PM – Saturday 12:00 PM ET.";
+  if (!isBefore(nowUtc, EXTENDED_PICK_CLOSE)) {
+    return "Player Picks closed Wednesday, December 30, 2026 12:00 PM ET.";
+  }
+  return `Player Picks are open ${EXTENDED_PICK_WINDOW_LABEL}.`;
 }
 
 export function isRevealWindowOpen(nowUtc: Date = new Date()): boolean {
